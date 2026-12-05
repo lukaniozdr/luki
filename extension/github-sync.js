@@ -35,7 +35,7 @@ function renderReport(st, now) {
   const recent = st.alerts.slice(-10).reverse();
   if (recent.length) {
     L.push('## 🔔 Ostatnie alarmy', '');
-    for (const a of recent) L.push(`- **${a.up ? '▲ +' : '▼ −'}${a.th}%** · ${ghAgo(a.t)} · [${a.name}](${a.link}) [${a.lbl}] ${a.team}: ${ghFmt(a.base)} → **${ghFmt(a.v)}** (${a.pct > 0 ? '+' : ''}${a.pct.toFixed(1).replace('.', ',')}%)`);
+    for (const a of recent) if (a.kind === 'drop') L.push(`- **🔻 ≤ ${ghFmt(a.lvl)}** · ${ghAgo(a.t)} · [${a.name}](${a.link}) [${a.lbl}] ${a.team}: najwyżej ${ghFmt(a.hi)} → **${ghFmt(a.v)}**`); else L.push(`- **${a.up ? '▲ +' : '▼ −'}${a.th}%** · ${ghAgo(a.t)} · [${a.name}](${a.link}) [${a.lbl}] ${a.team}: ${ghFmt(a.base)} → **${ghFmt(a.v)}** (${a.pct > 0 ? '+' : ''}${a.pct.toFixed(1).replace('.', ',')}%)`);
     L.push('');
   }
   for (const lg of [...new Set(ms.map(m => m.league))]) {
@@ -62,7 +62,7 @@ function renderReport(st, now) {
   const hist = st.history.slice(-25).reverse();
   if (!hist.length) L.push('_Na razie bez zmian._');
   for (const h of hist) { const p = ghPct(h.to, h.base); L.push(`- ${ghAgo(h.t)} · ${h.name} [${h.lbl}] ${ghFmt(h.from)} → **${ghFmt(h.to)}** (${p > 0 ? '+' : ''}${p.toFixed(1).replace('.', ',')}% od bazy)`); }
-  L.push('', '---', 'Źródło: wtyczka Chrome „Monitor kursów” (v1.3). Pełna historia: eksport CSV w Ustawieniach wtyczki.');
+  L.push('', '---', 'Źródło: wtyczka Chrome „Monitor kursów” (v1.4). Panel z wykresami: https://' + String(s.ghRepo || '').split('/')[0] + '.github.io/' + String(s.ghRepo || '').split('/')[1] + '/ · Pełna historia: eksport CSV w Ustawieniach wtyczki.');
   return L.join('\n') + '\n';
 }
 
@@ -73,28 +73,61 @@ function utf8b64(str) {
   return btoa(bin);
 }
 
-async function ghPutFile(s, path, content, message) {
+const ghHead = s => ({ 'Authorization': `Bearer ${s.ghToken}`, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+
+async function ghPutFile(s, path, content, message, branch = s.ghBranch) {
   const api = `https://api.github.com/repos/${s.ghRepo}/contents/${path}`;
-  const h = { 'Authorization': `Bearer ${s.ghToken}`, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  const cur = await fetch(`${api}?ref=${encodeURIComponent(s.ghBranch)}`, { headers: h, cache: 'no-store' });
+  const h = ghHead(s);
+  const cur = await fetch(`${api}?ref=${encodeURIComponent(branch)}`, { headers: h, cache: 'no-store' });
   let sha;
   if (cur.ok) sha = (await cur.json()).sha;
   else if (cur.status !== 404) throw new Error(`GitHub ${cur.status}: ${(await cur.text()).slice(0, 120)}`);
   const r = await fetch(api, {
     method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, content: utf8b64(content), branch: s.ghBranch, ...(sha ? { sha } : {}) })
+    body: JSON.stringify({ message, content: utf8b64(content), branch, ...(sha ? { sha } : {}) })
   });
   if (!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 160)}`);
+}
+
+// Panel na telefon: gałąź "strona" (GitHub Pages) z index.html + panel.js.
+// Wysyłany raz na wersję wtyczki – dane panel czyta z dane.json na gałęzi data,
+// więc co 5 min nie przebudowuje się strona (GitHub Pages ma limit przebudowań).
+const PAGE_BRANCH = 'strona';
+async function ghEnsurePage(s, pageV) {
+  const ver = chrome.runtime.getManifest().version;
+  if (pageV === ver) return null;
+  const api = `https://api.github.com/repos/${s.ghRepo}/git`;
+  const h = ghHead(s);
+  const ref = await fetch(`${api}/ref/heads/${PAGE_BRANCH}`, { headers: h, cache: 'no-store' });
+  if (ref.status === 404) {
+    const src = await fetch(`${api}/ref/heads/${encodeURIComponent(s.ghBranch)}`, { headers: h, cache: 'no-store' });
+    if (!src.ok) throw new Error(`GitHub ${src.status} (gałąź ${s.ghBranch})`);
+    const sha = (await src.json()).object.sha;
+    const mk = await fetch(`${api}/refs`, { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: `refs/heads/${PAGE_BRANCH}`, sha }) });
+    if (!mk.ok) throw new Error(`GitHub ${mk.status}: ${(await mk.text()).slice(0, 120)}`);
+  } else if (!ref.ok) throw new Error(`GitHub ${ref.status} (gałąź ${PAGE_BRANCH})`);
+  for (const [path, file] of [['index.html', 'panel.html'], ['panel.js', 'panel.js'], ['.nojekyll', null]]) {
+    const body = file ? await (await fetch(chrome.runtime.getURL(file))).text() : '';
+    await ghPutFile(s, path, body, `Panel kursów v${ver}`, PAGE_BRANCH);
+  }
+  return ver;
 }
 
 // wywoływane po każdym pobraniu kursów
 async function syncGithub(st, now) {
   const s = st.settings;
   if (!s.ghOn || !s.ghToken || !s.ghRepo) return null;
+  const stamp = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
   try {
-    await ghPutFile(s, 'WYNIKI.md', renderReport(st, now), `Kursy (wtyczka): ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
-    return { t: now, ok: true };
+    await ghPutFile(s, 'WYNIKI.md', renderReport(st, now), `Kursy (wtyczka): ${stamp} UTC`);
+    await ghPutFile(s, 'dane.json', JSON.stringify(buildDash(st, now)), `Dane panelu: ${stamp} UTC`);
   } catch (e) {
     return { t: now, ok: false, err: String(e.message || e) };
+  }
+  try {
+    const pageV = await ghEnsurePage(s, st.pageV);
+    return { t: now, ok: true, ...(pageV ? { pageV } : {}) };
+  } catch (e) {
+    return { t: now, ok: true, pageErr: String(e.message || e) };
   }
 }

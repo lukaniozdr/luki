@@ -15,7 +15,7 @@ let S = {}; const open = new Set();
 
 async function loadAll() {
   S = await chrome.storage.local.get(['settings', 'sel', 'matches', 'history', 'alerts', 'unread', 'lastRun', 'ghLast']);
-  S.settings = S.settings || { urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'], th: { 30: true, 50: true, 80: true }, intervalMin: 5, autoSel: true, minOdds: 1.4, ntfyOn: true, ntfyTopic: 'betclic-luki-fb9fedb55365' };
+  S.settings = S.settings || { urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4', 'https://www.betclic.pl/pilka-nozna-sfootball/bundesliga-c5'], th: { 30: true, 50: true, 80: true }, intervalMin: 5, autoSel: true, minOdds: 1.4, ntfyOn: true, ntfyTopic: 'betclic-luki-fb9fedb55365' };
   S.sel = S.sel || {}; S.matches = S.matches || {}; S.history = S.history || []; S.alerts = S.alerts || []; S.lastRun = S.lastRun || {};
   render();
 }
@@ -167,7 +167,14 @@ function renderAlerts() {
   const u = S.unread || 0;
   $('#unread').hidden = !u; $('#unread').textContent = u;
   const list = S.alerts.slice().reverse();
-  $('#alerts').innerHTML = list.length ? list.map((a, idx) => `
+  $('#alerts').innerHTML = list.length ? list.map((a, idx) => a.kind === 'drop' ? `
+    <div class="alert ${idx < u ? 'new' : ''}">
+      <span class="tag down">🔻 ≤ ${fmt(a.lvl)}</span>
+      <div style="flex:1"><b>${esc(a.name)}</b> <a class="ext" href="${esc(a.link)}" target="_blank">↗</a>
+        <div>[${a.lbl}] ${esc(a.team)}: najwyżej ${fmt(a.hi)} → <b class="down">${fmt(a.v)}</b> (${a.pct.toFixed(1)}%) · baza ${fmt(a.base)}</div>
+        <div class="lg">${esc(a.league)} · mecz ${esc(dt(a.dateMs))}</div></div>
+      <span class="mut" style="white-space:nowrap">${esc(tm(a.t))}</span>
+    </div>` : `
     <div class="alert ${idx < u ? 'new' : ''}">
       <span class="tag ${a.up ? 'up' : 'down'}">${a.up ? '▲ +' : '▼ −'}${a.th}%</span>
       <div style="flex:1"><b>${esc(a.name)}</b> <a class="ext" href="${esc(a.link)}" target="_blank">↗</a>
@@ -195,6 +202,9 @@ function fillSettings() {
   $('#interval').value = S.settings.intervalMin;
   $('#autoSel').checked = !!S.settings.autoSel;
   $('#minOdds').value = S.settings.minOdds ?? 1.4;
+  $('#dropOn').checked = S.settings.dropOn !== false;
+  $('#dropHigh').value = S.settings.dropHigh ?? 5;
+  $('#dropLevels').value = (S.settings.dropLevels || [3, 2.5]).map(v => String(v).replace('.', ',')).join('; ');
   $('#ntfyOn').checked = S.settings.ntfyOn !== false;
   $('#ntfyTopic').value = S.settings.ntfyTopic || '';
   $('#ghOn').checked = !!S.settings.ghOn;
@@ -203,6 +213,9 @@ function fillSettings() {
   $('#ghToken').value = S.settings.ghToken || '';
   const link = `https://github.com/${$('#ghRepo').value}/blob/${$('#ghBranch').value}/WYNIKI.md`;
   $('#ghLink').href = link; $('#ghLink').textContent = link;
+  const [own, rep] = $('#ghRepo').value.split('/');
+  const page = `https://${own}.github.io/${rep}/`;
+  $('#pageLink').href = page; $('#pageLink').textContent = page;
 }
 
 // ---------- zdarzenia ----------
@@ -225,12 +238,13 @@ $('#selNone').onclick = () => send({ cmd: 'selMany', ids: visibleMatches().map(m
 $('#clearAlerts').onclick = () => send({ cmd: 'clearAlerts' });
 $('#save').onclick = async e => {
   const th = {}; document.querySelectorAll('[data-th]').forEach(c => th[c.dataset.th] = c.checked);
-  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked, minOdds: $('#minOdds').value, ntfyOn: $('#ntfyOn').checked, ntfyTopic: $('#ntfyTopic').value, ...ghSettings() } });
+  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked, minOdds: $('#minOdds').value, dropOn: $('#dropOn').checked, dropHigh: $('#dropHigh').value, dropLevels: $('#dropLevels').value, ntfyOn: $('#ntfyOn').checked, ntfyTopic: $('#ntfyTopic').value, ...ghSettings() } });
   e.target.textContent = '✔ Zapisano'; setTimeout(() => e.target.textContent = '💾 Zapisz ustawienia', 1500); fillSettings();
 };
 $('#resetAll').onclick = () => { if (confirm('Ustawić obecne kursy wszystkich meczów jako nową bazę? Procenty zaczną się liczyć od zera.')) send({ cmd: 'resetBase' }); };
 $('#wipe').onclick = () => { if (confirm('Usunąć wszystkie mecze, historię i alarmy?')) send({ cmd: 'clearAll' }); };
 $('#test').onclick = () => send({ cmd: 'testNotif' });
+$('#panel').onclick = () => send({ cmd: 'openPanel' });
 function ghSettings() { return { ghOn: $('#ghOn').checked, ghRepo: $('#ghRepo').value.trim(), ghBranch: $('#ghBranch').value.trim() || 'data', ghToken: $('#ghToken').value.trim() }; }
 $('#ghTest').onclick = async e => {
   e.target.textContent = 'Wysyłam…';

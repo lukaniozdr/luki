@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Betclic – monitor kursów (nadchodzące mecze)",
   "short_name": "Monitor kursów",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Śledzi kursy 1X2 nadchodzących meczów na Betclic w tle i powiadamia o zmianach o ±30/50/80% od kursu bazowego. Pomija mecze na żywo.",
   "permissions": ["storage", "unlimitedStorage", "alarms", "notifications"],
   "host_permissions": ["https://www.betclic.pl/*", "https://ntfy.sh/*", "https://api.github.com/*"],

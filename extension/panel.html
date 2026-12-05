@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar spadków kursów</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rzeczowa tablica gracza – liczby pierwsze, bez ozdobników
+   IDEA: tablica kursów bukmachera, na której zaznaczasz markerem spadające kursy
+   PICTURE: karty spadków z dużym „5,50 → 2,90” na żółtym pasku i schodkowym wykresem kursu
+   COLOUR and TYPE: biel, atrament #101418, żółty #ffd84a tylko pod kluczową liczbą, czerwień #d7261e = spadek; Manrope
+   LAYOUT: najpierw spadki, potem kiedy pojawiają się kolejki, potem wszystkie mecze i alarmy */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6670,#9aa5b0);
+--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#f6f7f9,#171d24);--yel:#ffd84a;--red:light-dark(#c81e17,#ff6a5f);--grn:light-dark(#1d7a45,#5fd393);
+--s1:light-dark(#2457d6,#7aa2ff);--s2:light-dark(#8a8f96,#b7bcc2);--s3:light-dark(#d7261e,#ff7b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:800}
+h2{font-size:24px;line-height:1.15;margin:0 0 4px;font-weight:800}
+.lead{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.status{display:flex;flex-wrap:wrap;gap:8px;font-size:13px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chip.bad{border-color:var(--red);color:var(--red)}.chip.ok{border-color:var(--grn);color:var(--grn)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.card .t{font-weight:700;line-height:1.25}.card .m{font-size:13px;color:var(--mut)}
+.big{font-size:clamp(30px,5vw,40px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big mark{background:var(--yel);color:#101418;padding:0 6px;border-radius:4px}
+.big .arr{color:var(--red);font-size:.7em;padding:0 4px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--red);color:#fff;white-space:nowrap}
+.tag.soft{background:transparent;color:var(--mut);border:1px solid var(--line)}
+.spark{width:100%;height:56px;display:block}
+a{color:inherit}a.go{font-size:13px;font-weight:700;text-decoration:none;border-bottom:2px solid var(--yel)}
+.empty{color:var(--mut);background:var(--card);border-radius:14px;padding:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{display:block;color:var(--mut);font-size:12px}
+.down{color:var(--red)}.up{color:var(--grn)}
+tr.m{cursor:pointer}tr.m:hover td{background:var(--card)}
+.hl{background:var(--yel);color:#101418;border-radius:4px;padding:0 4px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 6px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer;font-weight:700}input:focus-visible,select:focus-visible,button:focus-visible,tr.m:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+label.ck{display:flex;gap:8px;align-items:center;font-size:14px}label.ck input{min-height:0;width:18px;height:18px}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin:4px 0}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.scroll{overflow-x:auto}hr{border:0;border-top:1px solid var(--line);margin:0}
+details summary{cursor:pointer;font-weight:700;margin:10px 0}
+.alert{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:baseline}
+.alert .when{margin-left:auto;color:var(--mut);white-space:nowrap;font-size:12px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media(prefers-reduced-motion:no-preference){.card{animation:in .3s ease-out both}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1 id="title">Radar spadków kursów</h1>
+  <p class="lead" id="sub">Wczytuję dane…</p>
+  <div class="status" id="status"></div>
+</div>
+<hr>
+<div class="band">
+  <h2>Spadki z wysokiego kursu</h2>
+  <p class="lead" id="dropLead">Kurs był wysoko, teraz spada.</p>
+  <div class="cards" id="drops"></div>
+  <details id="watchBox"><summary id="watchSum">Na celowniku</summary><div class="cards" id="watch"></div></details>
+</div>
+<hr>
+<div class="band">
+  <h2>Kiedy pojawiają się kolejki</h2>
+  <p class="lead">Mecz jest „nowy”, gdy wtyczka zobaczyła, że Betclic go wystawił. Wyprzedzenie liczę od pojawienia się kolejki do jej pierwszego meczu. Przedział „między” to okno między dwoma sprawdzeniami.</p>
+  <div class="scroll"><table class="stack" id="leadTbl"></table></div>
+  <div id="rounds"></div>
+</div>
+<hr>
+<div class="band">
+  <h2>Wszystkie mecze</h2>
+  <div class="tools">
+    <select id="lg" aria-label="Liga"><option value="">Wszystkie ligi</option></select>
+    <input id="q" type="search" placeholder="Szukaj drużyny" aria-label="Szukaj drużyny">
+    <label class="ck"><input type="checkbox" id="onlyHigh"> tylko z kursem ≥ <span id="hiLbl">5,00</span></label>
+  </div>
+  <div class="scroll"><table class="stack" id="all"></table></div>
+</div>
+<hr>
+<div class="band">
+  <h2>Alarmy</h2>
+  <div id="alerts"></div>
+  <p class="lead" style="margin-top:16px;font-size:13px">Dane zbiera wtyczka „Monitor kursów” w Chrome na laptopie. Gdy laptop śpi, dane stoją. Powiadomienia na telefon przychodzą przez aplikację ntfy.</p>
+</div>
+<script src="dash.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

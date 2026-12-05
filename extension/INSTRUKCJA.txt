@@ -20,6 +20,18 @@ JAK DZIAŁA
 - Kliknięcie 📈 nazwy meczu pokazuje wykres kursów 1/X/2 w czasie (przełącznik: kurs albo % od bazy z liniami progów) i historię zmian.
 - Ustawienia: progi, częstotliwość, kolejne ligi (wklej adres strony ligi), eksport historii do CSV (Excel).
 
+NOWE W 1.4
+- 6 lig od razu: Ligue 1, Bundesliga, Premier League, La Liga, Serie A, Ekstraklasa.
+- SPADEK Z WYSOKIEGO KURSU: jeśli kurs 1/X/2 był 5,00 lub wyżej, a potem spadnie do 3,00, a następnie do 2,50,
+  dostajesz push na telefon (ntfy, najwyższy priorytet). Progi zmienisz w Ustawieniach.
+- Każdy mecz ma zapisane, kiedy pojawił się w ofercie. Mecz śledzony jest aż do pierwszego gwizdka, potem trafia do archiwum.
+- Przycisk „📈 Panel” w okienku wtyczki otwiera panel: spadki z wysokiego kursu, kiedy Betclic wystawia nowe kolejki
+  (ile dni przed pierwszym meczem), wykresy kursów wszystkich meczów, alarmy.
+- Ten sam panel na telefonie: https://lukaniozdr.github.io/luki/
+  Jednorazowo: 1) wpisz token GitHub w Ustawieniach wtyczki i kliknij „Zapisz i wyślij teraz”
+  (wtyczka sama utworzy gałąź „strona” i wgra panel), 2) na github.com/lukaniozdr/luki → Settings → Pages →
+  Source: Deploy from a branch → Branch: strona, folder / (root) → Save. Po 1–2 minutach link działa.
+
 WARUNKI DZIAŁANIA
 - Chrome musi być uruchomiony (wystarczy dowolne okno, może być zminimalizowane), a komputer nie może spać.
   Gdy komputer śpi, sprawdzanie stoi; po wybudzeniu rusza samo i porównuje z bazą, więc duże zmiany i tak wyłapie.
