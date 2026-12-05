@@ -13,8 +13,11 @@ Część 1 jest **zbudowana i wdrożona** w wariancie B (GitHub Actions) + ntfy:
   https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md).
 - Push: ntfy.sh, temat w `config.json` (`betclic-luki-fb9fedb55365`), nadpisywalny sekretem `NTFY_TOPIC`. Instrukcja: `docs/TELEFON.md`.
 - Testy: `npm test` (node:test, fixture z prawdziwymi danymi 16 meczów).
-- **Ryzyko do obserwacji:** Actions ma IP spoza Polski – jeśli Betclic zablokuje, monitor wyśle „⚠️ problem z pobieraniem”
-  i zwolni (backoff). Wtedy przenieś to samo `node src/main.js --state <katalog>` na VPS w Polsce (cron/systemd) – kod jest gotowy.
+- **WYNIK PIERWSZEGO PRZEBIEGU (5.12 21:38): Betclic zwraca HTTP 403 dla GitHub Actions** (blokada ruchu z serwerowni;
+  z domowego łącza użytkownika działa). Monitor wysłał „⚠️ problem z pobieraniem” i zwalnia (backoff 30 min → 4 h).
+  **Nie obchodzimy blokady** (bez proxy/rotacji IP). Rozwiązanie: `deploy/run-local.sh` na urządzeniu z domowym/komórkowym
+  internetem (Android + Termux, Raspberry Pi, PC) – instrukcja `docs/DOM.md`. Monitor uruchamiać w jednym miejscu naraz
+  (przy uruchomieniu w domu wyłączyć workflow w Actions, żeby nie było konfliktów na gałęzi `data`).
 - Dalsze pomysły: Telegram jako drugi notifier, komendy (/lista, /reset), strona z wykresami SVG, wyniki meczów do części 2.
 
 Poniżej pierwotne wytyczne (nadal obowiązują zasady i specyfikacja alarmów).

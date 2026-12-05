@@ -17,7 +17,7 @@ gdy kurs zmieni się o **±30% / ±50% / ±80%** względem kursu bazowego. Dzia�
 | Część | Stan |
 |---|---|
 | Rozszerzenie Chrome v1.1 (`extension/`) – działa przy włączonym komputerze | ✅ |
-| Monitor w chmurze (GitHub Actions) + push ntfy + raport na telefon | ✅ |
+| Monitor + push ntfy + raport na telefon – kod gotowy; **Betclic blokuje GitHub Actions (403)** → uruchom w domu: [docs/DOM.md](docs/DOM.md) | ⚠️ |
 | Część 2: sygnały, dziennik zakładów, analiza (bez automatycznego obstawiania) | 🔜 |
 
 ## Lokalnie
