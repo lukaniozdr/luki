@@ -1,6 +1,8 @@
 # 📊 Kursy Betclic – nadchodzące mecze
 
-**Aktualizacja:** 05.12, 21:37 · **meczów:** 12 · **alarmy:** ±30% / ±50% / ±80% od kursu bazowego · mecze na żywo pominięte
+**Aktualizacja:** 05.12, 21:38 · **meczów:** 12 · **alarmy:** ±30% / ±50% / ±80% od kursu bazowego · mecze na żywo pominięte
+
+> ⚠️ Problem z pobieraniem: ligue-1-c4 – HTTP 403
 
 Kurs bazowy = pierwszy kurs zobaczony przez monitor. Strzałka = zmiana od bazy. Kliknij mecz, żeby otworzyć go na Betclic.
 
@@ -23,7 +25,7 @@ Kurs bazowy = pierwszy kurs zobaczony przez monitor. Strzałka = zmiana od bazy.
 
 ## 🕒 Ostatnie zmiany kursów
 
-_Na razie bez zmian od startu monitora (05.12, 21:37)._
+_Na razie bez zmian od startu monitora (—)._
 
 ---
 Pełna historia: [historia.csv](historia.csv) · Stan: [state.json](state.json) · Monitor działa w GitHub Actions co ok. 30 min.
