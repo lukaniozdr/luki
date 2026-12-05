@@ -3,6 +3,7 @@
     "https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4"
   ],
   "thresholds": [30, 50, 80],
+  "minOdds": 1.4,
   "ntfy": {
     "server": "https://ntfy.sh",
     "topic": "betclic-luki-fb9fedb55365"

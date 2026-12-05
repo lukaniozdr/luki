@@ -15,7 +15,7 @@ let S = {}; const open = new Set();
 
 async function loadAll() {
   S = await chrome.storage.local.get(['settings', 'sel', 'matches', 'history', 'alerts', 'unread', 'lastRun']);
-  S.settings = S.settings || { urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'], th: { 30: true, 50: true, 80: true }, intervalMin: 2, autoSel: true };
+  S.settings = S.settings || { urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'], th: { 30: true, 50: true, 80: true }, intervalMin: 5, autoSel: true, minOdds: 1.4, ntfyOn: true, ntfyTopic: 'betclic-luki-fb9fedb55365' };
   S.sel = S.sel || {}; S.matches = S.matches || {}; S.history = S.history || []; S.alerts = S.alerts || []; S.lastRun = S.lastRun || {};
   render();
 }
@@ -40,9 +40,10 @@ function renderMatches() {
     const cells = [0, 1, 2].map(i => {
       const v = m.odds[i], b = m.base[i], p = pctOf(v, b);
       const cls = p == null || Math.abs(p) < 0.05 ? '' : p > 0 ? 'up' : 'down';
-      const hot = p != null && Math.abs(p) >= 30 ? (p > 0 ? 'hot-up' : 'hot-down') : '';
+      const low = v != null && v < (S.settings.minOdds || 0);
+      const hot = !low && p != null && Math.abs(p) >= 30 ? (p > 0 ? 'hot-up' : 'hot-down') : '';
       const sub = p == null ? 'zawieszony' : Math.abs(p) < 0.05 ? `baza ${fmt(b)}` : `<span class="${cls}">${p > 0 ? '+' : ''}${p.toFixed(1)}%</span> z ${fmt(b)}`;
-      return `<td class="o ${hot}" title="${esc(m.labels[i] || '')} · baza ${fmt(b)} (od ${tm(m.baseT)})">${fmt(v)}<small>${sub}</small></td>`;
+      return `<td class="o ${hot} ${low ? 'low' : ''}" title="${esc(m.labels[i] || '')} · baza ${fmt(b)} (od ${tm(m.baseT)})${low ? ' · poniżej min. kursu – bez alarmów' : ''}">${fmt(v)}<small>${sub}</small></td>`;
     }).join('');
     const last = m.last ? `<span class="mut">${tm(m.last.t)}</span> [${m.last.lbl}] ${fmt(m.last.from)}→<b class="${m.last.to > m.last.from ? 'up' : 'down'}">${fmt(m.last.to)}</b>` : '<span class="mut">bez zmian</span>';
     let row = `<tr class="m"><td><input type="checkbox" data-sel="${m.id}" ${S.sel[m.id] ? 'checked' : ''}></td>
@@ -181,7 +182,7 @@ function renderStatus() {
   const last = runs.length ? Math.max(...runs.map(([, r]) => r.t)) : 0;
   const errs = runs.filter(([, r]) => !r.ok);
   const nSel = Object.keys(S.matches).filter(id => S.sel[id]).length;
-  $('#status').innerHTML = `Ostatnie pobranie: ${last ? tm(last) : '—'} · meczów: ${Object.keys(S.matches).length} · śledzonych: ${nSel} · co ${S.settings.intervalMin} min · progi: ${[30, 50, 80].filter(t => S.settings.th[t]).map(t => '±' + t + '%').join(', ') || 'brak'}` +
+  $('#status').innerHTML = `Ostatnie pobranie: ${last ? tm(last) : '—'} · meczów: ${Object.keys(S.matches).length} · śledzonych: ${nSel} · co ${S.settings.intervalMin} min · min. kurs ${fmt(S.settings.minOdds ?? 1.4)} · progi: ${[30, 50, 80].filter(t => S.settings.th[t]).map(t => '±' + t + '%').join(', ') || 'brak'}` +
     (errs.length ? ` · <span class="err">błąd: ${esc(errs[0][1].err)}</span>` : '');
   $('#runInfo').innerHTML = runs.map(([u, r]) => `${r.ok ? '✅' : '❌'} ${esc(u)} — ${tm(r.t)} ${r.ok ? `(${r.n} nadchodzących)` : esc(r.err)}`).join('<br>');
 }
@@ -191,6 +192,9 @@ function fillSettings() {
   $('#urls').value = S.settings.urls.join('\n');
   $('#interval').value = S.settings.intervalMin;
   $('#autoSel').checked = !!S.settings.autoSel;
+  $('#minOdds').value = S.settings.minOdds ?? 1.4;
+  $('#ntfyOn').checked = S.settings.ntfyOn !== false;
+  $('#ntfyTopic').value = S.settings.ntfyTopic || '';
 }
 
 // ---------- zdarzenia ----------
@@ -213,7 +217,7 @@ $('#selNone').onclick = () => send({ cmd: 'selMany', ids: visibleMatches().map(m
 $('#clearAlerts').onclick = () => send({ cmd: 'clearAlerts' });
 $('#save').onclick = async e => {
   const th = {}; document.querySelectorAll('[data-th]').forEach(c => th[c.dataset.th] = c.checked);
-  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked } });
+  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked, minOdds: $('#minOdds').value, ntfyOn: $('#ntfyOn').checked, ntfyTopic: $('#ntfyTopic').value } });
   e.target.textContent = '✔ Zapisano'; setTimeout(() => e.target.textContent = '💾 Zapisz ustawienia', 1500); fillSettings();
 };
 $('#resetAll').onclick = () => { if (confirm('Ustawić obecne kursy wszystkich meczów jako nową bazę? Procenty zaczną się liczyć od zera.')) send({ cmd: 'resetBase' }); };

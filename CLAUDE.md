@@ -20,6 +20,26 @@ Część 1 jest **zbudowana i wdrożona** w wariancie B (GitHub Actions) + ntfy:
   (przy uruchomieniu w domu wyłączyć workflow w Actions, żeby nie było konfliktów na gałęzi `data`).
 - Dalsze pomysły: Telegram jako drugi notifier, komendy (/lista, /reset), strona z wykresami SVG, wyniki meczów do części 2.
 
+### 🎯 Aktualne zadanie od użytkownika (21:40): „odświeżaj z wtyczki Google Chrome scraper kursów co 5 minut”
+Użytkownik chce, żeby kursy pobierała **wtyczka w jego Chrome** (domowe IP – Betclic nie blokuje), co **5 min**, z pushem na telefon.
+- **Zrobione (v1.2, `extension/`):** interwał 5 min, `minOdds` 1,40, push ntfy prosto z service workera wtyczki.
+  Użytkownik musi tylko przeładować wtyczkę (chrome://extensions → ⟳) i zasubskrybować temat w aplikacji ntfy.
+- **Do zrobienia przez Ciebie (Claude Code):**
+  1. Pomóż użytkownikowi zaktualizować wtyczkę (podmiana plików w folderze, ⟳) i sprawdź „Testowe powiadomienie” → push na telefon.
+  2. Synchronizacja z GitHubem z wtyczki: co przebieg (lub co 15 min) zapis `WYNIKI.md`/`state.json` na gałąź `data`
+     przez GitHub REST API (`PUT /repos/lukaniozdr/luki/contents/{path}?ref=data`), token **fine-grained** (tylko repo `luki`,
+     Contents: read/write) wpisywany przez użytkownika w Ustawieniach wtyczki i trzymany w `chrome.storage.local` – nigdy w repo.
+     Raport generuj tą samą logiką co `src/report.js` (wydziel wspólny moduł albo skopiuj funkcję).
+     Wtedy link https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md na telefonie pokazuje dane z wtyczki.
+     Wyłącz wtedy workflow w Actions (konflikt zapisu na `data`) albo zmień go na `workflow_dispatch`.
+  3. (Opcjonalnie) Alternatywa bez wtyczki-dodatku: sesja Claude Code z integracją Claude in Chrome (`claude --chrome`)
+     i cyklicznym poleceniem co 5 min (np. `/loop 5m …`, jeśli dostępne w wersji użytkownika), które w karcie Chrome uruchamia
+     ekstrakcję z `src/parse.js`, zapisuje JSON i odpala `node src/main.js`. Uwaga: zużywa tokeny co 5 min i wymaga otwartej sesji –
+     wtyczka (pkt 2) jest tańsza i pewniejsza; proponuj ją jako domyślną.
+- **Ograniczenie, które trzeba powiedzieć wprost:** wtyczka działa tylko, gdy laptop jest włączony i Chrome uruchomiony.
+  24/7 przy wyłączonym laptopie = `deploy/run-local.sh` na urządzeniu stale włączonym (`docs/DOM.md`).
+- **Minimalny kurs 1,40** (`minOdds`): kursy < 1,40 nie alarmują i są wyszarzone; zachowaj to we wszystkich nowych miejscach.
+
 Poniżej pierwotne wytyczne (nadal obowiązują zasady i specyfikacja alarmów).
 
 ## Cel projektu
@@ -72,6 +92,8 @@ na prawdziwych danych – **przenieś ją 1:1** do usługi serwerowej, nie wymy�
 - Progi: 30, 50, 80 (każdy włączalny osobno). Dla każdego kursu pamiętamy najwyższy już zgłoszony próg **osobno dla wzrostu
   i spadku** (`fired = {up, down}`). Alarm, gdy `|pct| >= próg` i próg > już zgłoszonego w tym kierunku.
   Czyli każdy próg alarmuje **raz w każdą stronę** – bez powtórek przy wahaniach.
+- **Minimalny kurs:** alarm tylko, gdy obecny kurs ≥ `minOdds` (domyślnie **1,40**, życzenie użytkownika). Niższe kursy są
+  pokazywane wyszarzone i zapisywane w historii, ale nie alarmują (i nie „zużywają” progu).
 - Alarm wysyłamy tylko dla meczów oznaczonych jako śledzone (domyślnie nowe mecze są śledzone – ustawienie `autoSel`).
 - Każdą zmianę kursu (`prev !== now`) zapisujemy do historii: czas, mecz, typ (1/X/2), z, na, baza.
 - Treść powiadomienia (wzór):

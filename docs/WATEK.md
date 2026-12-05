@@ -1,4 +1,4 @@
-# Zapis wątku – monitor kursów Betclic (5.12.2026, 20:50–21:10)
+# Zapis wątku – monitor kursów Betclic (5.12.2026, 20:50–21:45)
 
 Podsumowanie rozmowy użytkownika z Claude (claude.ai, z dostępem do Chrome przez rozszerzenie Claude in Chrome).
 Zawiera ustalenia, decyzje i wiedzę techniczną potrzebną do dalszej pracy w Claude Code.
@@ -29,6 +29,20 @@ Zawiera ustalenia, decyzje i wiedzę techniczną potrzebną do dalszej pracy w C
 9. **„Daj wytyczne dla Claude Code, zapisz wątek; zaprogramujemy tam tę aplikację lokalnie, żeby pracowała przy wyłączonym
    laptopie i dawała powiadomienia na telefon; daję dostęp do GitHub”** → ten plik + `CLAUDE.md` + repozytorium.
 
+10. **„Daj dostęp do GitHub do repo https://github.com/lukaniozdr/luki”** → po podłączeniu konta i instalacji aplikacji Claude
+    na GitHubie projekt wypchnięty na `main`.
+11. **„Wrzucaj scraper na GitHub ze skryptem o powiadomieniach push na telefon; zrób, co potrzebne; nie pytaj”** +
+    **„daj mi gotowy wynik do otworzenia na telefonie, zapisz do repo luki”** → zbudowany monitor serwerowy (`src/`, Node 22,
+    zero zależności), workflow GitHub Actions co ~30 min, push przez **ntfy** (temat `betclic-luki-fb9fedb55365`),
+    raport **WYNIKI.md** na gałęzi `data`: https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md
+12. **Pierwszy przebieg w Actions: Betclic zwraca HTTP 403** (blokuje ruch z serwerowni; z domowego łącza działa).
+    Nie obchodzimy blokady. Dodano `deploy/run-local.sh` + `docs/DOM.md` (Termux na Androidzie / Raspberry Pi / PC).
+13. **„Zapisz wątek i daj mi do Claude Code, żeby odświeżał z wtyczki Google Chrome scraper kursów co 5 minut”** →
+    rozszerzenie **v1.2**: odświeżanie co **5 min**, **push na telefon przez ntfy** prosto z wtyczki (domowe łącze = brak blokady),
+    zadanie dla Claude Code w `CLAUDE.md` i gotowy prompt `docs/PROMPT-CLAUDE-CODE.md`.
+14. **„Kursy niech będą nie mniejsze niż 1,40”** → ustawienie `minOdds = 1.4` (wtyczka + serwer): kursy < 1,40 nie alarmują
+    i są wyszarzone w tabelach (nadal widoczne i zapisywane w historii). Test w `tests/monitor.test.js`.
+
 ## Kluczowe odkrycia techniczne
 
 - Strona ligi Betclic zawiera **pełne dane meczów w JSON `ng-state`** (Angular SSR) – nie trzeba renderować strony.
@@ -40,7 +54,12 @@ Zawiera ustalenia, decyzje i wiedzę techniczną potrzebną do dalszej pracy w C
 - Mecze live: `isLive: true` w danych (w DOM: klasa `is-live`, grupa „Teraz”, element `scoreboards-timer`).
 - Kursy jako liczby (`3.18`), `status: 1` = aktywny.
 
-## Stan na koniec wątku
+## Stan na koniec wątku (21:45)
+
+- **Wtyczka Chrome v1.2** (`extension/`): co 5 min, min. kurs 1,40, push ntfy na telefon – działa, gdy laptop i Chrome są włączone.
+- **Monitor serwerowy** (`src/`): gotowy i przetestowany, ale GitHub Actions dostaje 403 – do uruchomienia w domu (`docs/DOM.md`).
+
+### Wcześniej (ok. 21:10)
 
 - `extension/` – rozszerzenie Chrome v1.1 (Load unpacked), działające lokalnie w Chrome użytkownika:
   pobieranie co 2 min, tylko mecze w przód, progi ±30/50/80%, powiadomienia Chrome, badge, historia, wykres, eksport CSV,

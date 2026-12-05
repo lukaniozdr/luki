@@ -55,7 +55,7 @@ async function main() {
     if (run.until && now < run.until) { console.log('Wstrzymane (backoff) do', new Date(run.until).toISOString(), url); continue; }
     try {
       const list = extractMatches(await getHtml(url));
-      const { alerts, upcoming } = processList(state, list, url, now, cfg.thresholds);
+      const { alerts, upcoming } = processList(state, list, url, now, cfg.thresholds, cfg.minOdds || 0);
       allAlerts.push(...alerts);
       if (run.notifiedBlock) await notify({ title: '✅ Monitor kursów znowu działa', message: `Pobieranie ${url.split('/').pop()} wróciło do normy.`, tags: ['white_check_mark'], priority: 3 });
       state.lastRun[url] = { t: now, ok: true, n: upcoming, all: list.length, fails: 0 };

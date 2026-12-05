@@ -7,7 +7,7 @@ export function emptyState() {
   return { version: 2, startedAt: null, matches: {}, history: [], alerts: [], lastRun: {}, lastHeartbeatDay: null };
 }
 
-export function processList(state, list, url, now, thresholds) {
+export function processList(state, list, url, now, thresholds, minOdds = 0) {
   const baseUrl = url.split('?')[0].replace(/\/$/, '');
   const ths = [...thresholds].sort((a, b) => b - a);
   const alerts = [];
@@ -55,7 +55,8 @@ export function processList(state, list, url, now, thresholds) {
       const pct = (v - r.base[i]) / r.base[i] * 100;
       const dir = pct >= 0 ? 'up' : 'down';
       const hit = ths.find(th => Math.abs(pct) >= th);
-      if (hit && hit > r.fired[i][dir]) {
+      // kursy poniżej minimum (config.minOdds, domyślnie 1,40) nie alarmują
+      if (hit && hit > r.fired[i][dir] && v >= minOdds) {
         r.fired[i][dir] = hit;
         alerts.push({ t: now, id, name: r.name, league: r.league, dateMs: date, link: r.link,
           lbl: LBL[i], team: r.labels[i], base: r.base[i], v, pct, th: hit, up: dir === 'up' });

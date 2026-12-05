@@ -65,6 +65,19 @@ test('progi: −32% i +55% dają alarmy 30% i 50%, bez powtórki', () => {
   assert.equal(msg.priority, 5);
 });
 
+test('kursy poniżej 1,40 nie alarmują', () => {
+  const st = emptyState();
+  const list = load();
+  processList(st, list, URL_L1, NOW, [30, 50, 80], 1.4);
+  const P = list.find(m => m.name === 'Paris Saint-Germain - Paris FC');
+  P.market.mainSelections[0].odds = 0.95; // 1,43 -> 0,95 (−33,6%) – poniżej minimum, bez alarmu
+  assert.equal(processList(st, list, URL_L1, NOW + 6e4, [30, 50, 80], 1.4).alerts.length, 0);
+  const L = list.find(m => m.name === 'Lorient - Lille');
+  L.market.mainSelections[0].odds = 2.2; // 3,18 -> 2,20 (−30,8%) – powyżej minimum, alarm
+  const a = processList(st, list, URL_L1, NOW + 12e4, [30, 50, 80], 1.4).alerts;
+  assert.equal(a.length, 1); assert.equal(a[0].th, 30);
+});
+
 test('zawieszony kurs to nie zmiana', () => {
   const st = emptyState();
   const list = load();

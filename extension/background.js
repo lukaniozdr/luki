@@ -6,8 +6,11 @@ const LBL = ['1', 'X', '2'];
 const DEF_SETTINGS = {
   urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'],
   th: { 30: true, 50: true, 80: true },
-  intervalMin: 2,
-  autoSel: true
+  intervalMin: 5,
+  autoSel: true,
+  minOdds: 1.4,
+  ntfyOn: true,
+  ntfyTopic: 'betclic-luki-fb9fedb55365'
 };
 const MAX_HISTORY = 50000;
 const MAX_ALERTS = 2000;
@@ -30,6 +33,15 @@ async function load() {
 // Wszystkie operacje na danych po kolei, żeby się nie nadpisywały.
 let queue = Promise.resolve();
 const serial = fn => (queue = queue.then(fn).catch(e => console.error('[Kursy]', e)));
+
+// aktualizacja z v1.0/1.1: odświeżanie co 5 min, min. kurs 1,40, push na telefon (ntfy)
+chrome.runtime.onInstalled.addListener(async d => {
+  if (d.reason !== 'update') return;
+  const { settings } = await chrome.storage.local.get('settings');
+  if (settings && !settings.v12) {
+    await chrome.storage.local.set({ settings: { ...settings, intervalMin: 5, minOdds: 1.4, ntfyOn: true, ntfyTopic: DEF_SETTINGS.ntfyTopic, v12: true } });
+  }
+});
 
 function setup() {
   chrome.alarms.create('tick', { periodInMinutes: 1 });
@@ -111,7 +123,8 @@ function processList(st, list, url, now, newAlerts) {
       const dir = pct >= 0 ? 'up' : 'down';
       const f = r.fired[i];
       const hit = [80, 50, 30].find(th => st.settings.th[th] && Math.abs(pct) >= th);
-      if (hit && hit > f[dir]) {
+      // kursy poniżej minimum (domyślnie 1,40) nie alarmują – próg nie jest też „zużywany”
+      if (hit && hit > f[dir] && v >= (st.settings.minOdds || 0)) {
         f[dir] = hit;
         if (st.sel[id]) newAlerts.push({
           t: now, id, name: r.name, league: r.league, dateMs: date, link: r.link,
@@ -154,11 +167,12 @@ async function runAll(force) {
     unread: st.unread, lastRun: st.lastRun
   });
   updateBadge(st.unread, Object.values(st.lastRun).some(x => !x.ok));
-  for (const a of newAlerts) notify(a);
+  for (const a of newAlerts) notify(a, st.settings);
 }
 
 const fmt = v => Number(v).toFixed(2).replace('.', ',');
-function notify(a) {
+function notify(a, settings) {
+  if (settings) pushPhone(a, settings);
   const when = new Date(a.dateMs).toLocaleString('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   chrome.notifications.create('k|' + a.link + '|' + a.t + '|' + Math.random().toString(36).slice(2, 6), {
     type: 'basic',
@@ -170,6 +184,24 @@ function notify(a) {
     requireInteraction: true
   });
 }
+// push na telefon przez ntfy (aplikacja ntfy -> subskrypcja tematu z Ustawień)
+function pushPhone(a, s) {
+  if (!s.ntfyOn || !s.ntfyTopic) return;
+  const when = new Date(a.dateMs).toLocaleString('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  fetch('https://ntfy.sh/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      topic: s.ntfyTopic,
+      title: `${a.up ? '▲ WZROST' : '▼ SPADEK'} o ${a.th}%+ · ${a.name}`,
+      message: `[${a.lbl}] ${a.team}: ${fmt(a.base)} → ${fmt(a.v)} (${a.pct > 0 ? '+' : ''}${a.pct.toFixed(1).replace('.', ',')}%)\n${a.league} · ${when}`,
+      tags: [a.up ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'],
+      priority: a.th >= 80 ? 5 : a.th >= 50 ? 4 : 3,
+      click: a.link
+    })
+  }).catch(e => console.error('[Kursy] ntfy', e));
+}
+
 chrome.notifications.onClicked.addListener(nid => {
   if (nid.startsWith('k|')) chrome.tabs.create({ url: nid.split('|')[1] });
   chrome.notifications.clear(nid);
@@ -198,7 +230,10 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
         break;
       case 'settings': {
         const s = { ...st.settings, ...msg.settings };
-        s.intervalMin = Math.max(1, Math.min(60, parseInt(s.intervalMin, 10) || 2));
+        s.intervalMin = Math.max(1, Math.min(60, parseInt(s.intervalMin, 10) || 5));
+        s.minOdds = Math.max(1, parseFloat(String(s.minOdds).replace(',', '.')) || 1.4);
+        s.ntfyTopic = String(s.ntfyTopic || '').trim();
+        s.v12 = true;
         s.urls = (s.urls || []).map(u => u.trim()).filter(u => /^https:\/\/www\.betclic\.pl\//.test(u));
         await chrome.storage.local.set({ settings: s });
         if (msg.refresh) await runAll(true);
@@ -228,7 +263,7 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
         await runAll(true);
         break;
       case 'testNotif':
-        notify({ t: Date.now(), link: 'https://www.betclic.pl/', name: 'TEST – Lorient – Lille', league: 'Ligue 1', dateMs: Date.now() + 864e5, lbl: '2', team: 'Lille', base: 1.5, v: 2.15, pct: 43.3, th: 30, up: true });
+        notify({ t: Date.now(), link: 'https://www.betclic.pl/', name: 'TEST – Lorient – Lille', league: 'Ligue 1', dateMs: Date.now() + 864e5, lbl: '2', team: 'Lille', base: 1.5, v: 2.15, pct: 43.3, th: 30, up: true }, st.settings);
         break;
     }
   }).then(() => send({ ok: true }));

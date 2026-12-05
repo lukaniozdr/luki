@@ -29,7 +29,7 @@ export function renderMarkdown(state, cfg, now) {
   const L = [];
   L.push('# 📊 Kursy Betclic – nadchodzące mecze');
   L.push('');
-  L.push(`**Aktualizacja:** ${ago(now)} · **meczów:** ${ms.length} · **alarmy:** ±${cfg.thresholds.join('% / ±')}% od kursu bazowego · mecze na żywo pominięte`);
+  L.push(`**Aktualizacja:** ${ago(now)} · **meczów:** ${ms.length} · **alarmy:** ±${cfg.thresholds.join('% / ±')}% od kursu bazowego · tylko kursy ≥ ${fmt(cfg.minOdds || 1)} · mecze na żywo pominięte`);
   if (errs.length) L.push(`\n> ⚠️ Problem z pobieraniem: ${errs.map(([u, r]) => `${u.split('/').pop()} – ${r.err}`).join('; ')}`);
   L.push('');
   L.push('Kurs bazowy = pierwszy kurs zobaczony przez monitor. Strzałka = zmiana od bazy. Kliknij mecz, żeby otworzyć go na Betclic.');
@@ -56,7 +56,9 @@ export function renderMarkdown(state, cfg, now) {
         const v = m.odds[i], p = pctOf(v, m.base[i]);
         if (v == null) return 'zawieszony';
         const ch = pctTxt(p);
-        const hot = p != null && Math.abs(p) >= Math.min(...cfg.thresholds) ? '🔥 ' : '';
+        const low = v < (cfg.minOdds || 0);
+        const hot = !low && p != null && Math.abs(p) >= Math.min(...cfg.thresholds) ? '🔥 ' : '';
+        if (low) return `<sub>${fmt(v)} (&lt; ${fmt(cfg.minOdds)})</sub>`;
         return `${hot}**${fmt(v)}**${ch ? `<br>${ch}` : ''}<br><sub>baza ${fmt(m.base[i])}</sub>`;
       });
       L.push(`| ${whenPL(m.dateMs)}<br><sub>${left(m.dateMs, now)}</sub> | [${m.name}](${m.link})<br><sub>${m.round}${m.changes ? ` · zmian: ${m.changes}` : ''}</sub> | ${cells.join(' | ')} |`);
