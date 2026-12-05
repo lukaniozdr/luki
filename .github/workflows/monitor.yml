@@ -1,0 +1,54 @@
+name: Monitor kursów Betclic
+
+# Działa w chmurze GitHuba – laptop może być wyłączony.
+# Co ok. 30 min: pobiera kursy nadchodzących meczów, wysyła push (ntfy) przy zmianie ±30/50/80%,
+# zapisuje stan, historię i raport WYNIKI.md na gałęzi "data".
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'config.json', '.github/workflows/monitor.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor-kursow
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pobierz stan z gałęzi data
+        run: |
+          if git fetch --depth=1 origin data:refs/remotes/origin/data; then
+            git worktree add -B data state origin/data
+          else
+            git worktree add --orphan -b data state
+          fi
+
+      - name: Przebieg monitora
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node src/main.js --state state
+
+      - name: Zapisz stan na gałąź data
+        if: always()
+        working-directory: state
+        run: |
+          git config user.name "monitor-kursow[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Bez zmian"; exit 0; fi
+          git commit -q -m "Kursy: $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push origin data

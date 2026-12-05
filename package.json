@@ -1,0 +1,13 @@
+{
+  "name": "betclic-kursy",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Monitor kursów Betclic: nadchodzące mecze, alarmy ±30/50/80% na telefon (ntfy), stan w gałęzi data",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/main.js",
+    "dry": "node src/main.js --dry",
+    "test": "node --test tests/*.test.js"
+  }
+}

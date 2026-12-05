@@ -1,0 +1,13 @@
+{
+  "leagues": [
+    "https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4"
+  ],
+  "thresholds": [30, 50, 80],
+  "ntfy": {
+    "server": "https://ntfy.sh",
+    "topic": "betclic-luki-fb9fedb55365"
+  },
+  "heartbeatHourWarsaw": 9,
+  "resultsUrl": "https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md",
+  "historyMax": 30000
+}

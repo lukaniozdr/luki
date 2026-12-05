@@ -1,21 +1,29 @@
-# Monitor kursów Betclic
+# 📊 Monitor kursów Betclic
 
-Śledzi kursy 1X2 **nadchodzących** meczów na betclic.pl (mecze na żywo są pomijane) i powiadamia,
-gdy kurs zmieni się o **±30% / ±50% / ±80%** względem kursu bazowego. Zbiera historię zmian do analizy.
+Śledzi kursy 1X2 **nadchodzących** meczów na betclic.pl (mecze na żywo pomijane) i wysyła **push na telefon**,
+gdy kurs zmieni się o **±30% / ±50% / ±80%** względem kursu bazowego. Działa w **GitHub Actions** – laptop może być wyłączony.
+
+## 📱 Na telefonie
+- **Wyniki (tabela, alarmy, wykresy):** https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md
+- **Powiadomienia:** aplikacja **ntfy** → subskrybuj temat `betclic-luki-fb9fedb55365` – szczegóły: [docs/TELEFON.md](docs/TELEFON.md)
+
+## Jak to działa
+- Co ok. 30 min workflow [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml) uruchamia `node src/main.js`.
+- `src/parse.js` czyta dane meczów z JSON `ng-state` na stronie ligi (bez przeglądarki).
+- `src/engine.js` – kurs bazowy, historia zmian, alarmy (każdy próg raz w każdą stronę).
+- `src/notify.js` – push przez ntfy.sh · `src/report.js` – raport `WYNIKI.md` + `historia.csv`.
+- Stan (`state.json`), raport i historia lądują na gałęzi **`data`** (gałąź `main` = sam kod).
 
 | Część | Stan |
 |---|---|
-| `extension/` – rozszerzenie Chrome v1.1 (działa przy włączonym komputerze) | ✅ gotowe |
-| Usługa 24/7 na serwerze + powiadomienia na telefon (Telegram/ntfy) | ⏳ do zrobienia w Claude Code – plan w [`CLAUDE.md`](CLAUDE.md) |
-| Część 2: sygnały, dziennik zakładów, analiza (bez automatycznego obstawiania) | 🔜 później |
+| Rozszerzenie Chrome v1.1 (`extension/`) – działa przy włączonym komputerze | ✅ |
+| Monitor w chmurze (GitHub Actions) + push ntfy + raport na telefon | ✅ |
+| Część 2: sygnały, dziennik zakładów, analiza (bez automatycznego obstawiania) | 🔜 |
 
-- Wytyczne dla Claude Code: [`CLAUDE.md`](CLAUDE.md)
-- Zapis rozmowy i ustaleń: [`docs/WATEK.md`](docs/WATEK.md)
-- Instalacja rozszerzenia: [`extension/INSTRUKCJA.txt`](extension/INSTRUKCJA.txt)
-
-## Start w Claude Code
+## Lokalnie
 ```bash
-git clone <adres-repo> && cd betclic-kursy
-claude
-# pierwsza wiadomość: „Przeczytaj CLAUDE.md i docs/WATEK.md, zadaj mi pytania startowe i zacznij od kroku 0.”
+npm test            # testy na prawdziwej próbce danych (tests/fixtures)
+npm run dry         # przebieg bez wysyłania powiadomień, stan w ./state
 ```
+
+Wytyczne dla Claude Code: [`CLAUDE.md`](CLAUDE.md) · zapis rozmowy: [`docs/WATEK.md`](docs/WATEK.md)

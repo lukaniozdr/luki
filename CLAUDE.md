@@ -3,6 +3,22 @@
 Rozmawiaj z użytkownikiem po polsku. Komentarze w kodzie i komunikaty dla użytkownika (powiadomienia, logi) też po polsku.
 Pełna historia ustaleń z poprzedniej rozmowy: `docs/WATEK.md` – przeczytaj ją przed pierwszą zmianą.
 
+## ✅ Stan wdrożenia (2026-12-05, decyzje podjęte – użytkownik poprosił „nie pytaj, zrób”)
+
+Część 1 jest **zbudowana i wdrożona** w wariancie B (GitHub Actions) + ntfy:
+- Kod: `src/` w **czystym JavaScript (ESM, Node 22, zero zależności)** – zamiast TS/SQLite, żeby Actions nie musiał nic instalować.
+- Harmonogram: `.github/workflows/monitor.yml`, cron `7,37 * * * *` (co ~30 min – mieści się w darmowych minutach także
+  dla repo prywatnego; jeśli repo jest publiczne, można zagęścić do `*/10`).
+- Stan: `state.json`, `historia.csv`, `WYNIKI.md` na gałęzi **`data`** (raport na telefon:
+  https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md).
+- Push: ntfy.sh, temat w `config.json` (`betclic-luki-fb9fedb55365`), nadpisywalny sekretem `NTFY_TOPIC`. Instrukcja: `docs/TELEFON.md`.
+- Testy: `npm test` (node:test, fixture z prawdziwymi danymi 16 meczów).
+- **Ryzyko do obserwacji:** Actions ma IP spoza Polski – jeśli Betclic zablokuje, monitor wyśle „⚠️ problem z pobieraniem”
+  i zwolni (backoff). Wtedy przenieś to samo `node src/main.js --state <katalog>` na VPS w Polsce (cron/systemd) – kod jest gotowy.
+- Dalsze pomysły: Telegram jako drugi notifier, komendy (/lista, /reset), strona z wykresami SVG, wyniki meczów do części 2.
+
+Poniżej pierwotne wytyczne (nadal obowiązują zasady i specyfikacja alarmów).
+
 ## Cel projektu
 
 Usługa, która **24/7, przy wyłączonym laptopie**, śledzi kursy 1X2 **nadchodzących** meczów na betclic.pl
@@ -43,7 +59,7 @@ na prawdziwych danych – **przenieś ją 1:1** do usługi serwerowej, nie wymy�
 - Gdyby `ng-state` zniknął (zmiana strony): fallback = Playwright + selektory DOM z wcześniejszej wersji:
   `a.cardEvent` (karta meczu, `href` = link), `.is-live`/`.groupEvents.is-live`/`scoreboards-timer` (live),
   `.scoreboard_contestantLabel`, `.scoreboard_hour`, `button.is-odd bcdk-bet-button-odds-animated` (kursy, format „3,18”).
-- Fixture do testów: `tests/fixtures/ligue1-2026-12-05.html` (przycięta prawdziwa struktura: 1 mecz live + 2 nadchodzące).
+- Fixture do testów: `tests/fixtures/ligue1-2026-12-05.html` (prawdziwe dane z 5.12 ok. 21:35: 4 mecze live + 12 nadchodzących).
 
 ## Logika alarmów (specyfikacja – musi zostać zachowana)
 
