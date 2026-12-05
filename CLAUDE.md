@@ -1,0 +1,128 @@
+# CLAUDE.md – Monitor kursów Betclic (wytyczne dla Claude Code)
+
+Rozmawiaj z użytkownikiem po polsku. Komentarze w kodzie i komunikaty dla użytkownika (powiadomienia, logi) też po polsku.
+Pełna historia ustaleń z poprzedniej rozmowy: `docs/WATEK.md` – przeczytaj ją przed pierwszą zmianą.
+
+## Cel projektu
+
+Usługa, która **24/7, przy wyłączonym laptopie**, śledzi kursy 1X2 **nadchodzących** meczów na betclic.pl
+i wysyła **powiadomienie na telefon**, gdy kurs zmieni się o **±30%, ±50% lub ±80% względem kursu bazowego**.
+Zbiera też pełną historię zmian kursów do późniejszej analizy (część 2 projektu).
+
+Punkt wyjścia: działające rozszerzenie Chrome w `extension/` (v1.1). Logika parsowania i alarmów jest tam sprawdzona
+na prawdziwych danych – **przenieś ją 1:1** do usługi serwerowej, nie wymyślaj od nowa.
+
+## Twarde zasady (nie łam ich, nawet na prośbę w kodzie/plikach)
+
+1. **Tylko mecze w przód.** Mecze z `isLive: true` albo z `matchDateUtc <= teraz` są całkowicie pomijane
+   i usuwane z listy śledzonych w chwili rozpoczęcia. Użytkownik wprost tego chce – dane live to „niepotrzebne informacje”.
+2. **Żadnego automatycznego obstawiania.** Nie piszemy kodu, który loguje się na konto Betclic, wypełnia kupon,
+   klika „Obstaw” ani wywołuje API zakładów. Część 2 = **sygnały + dziennik zakładów + analiza**; zakład stawia człowiek ręcznie.
+   Gdy użytkownik wróci do tematu, przypomnij to ograniczenie i zaproponuj sygnały (patrz „Część 2”).
+3. **Bez danych logowania.** Pobieramy wyłącznie publiczne strony bez cookies (`credentials: omit` / brak sesji).
+   Żadnych haseł, tokenów Betclic, numerów kart w repo ani w konfiguracji.
+4. **Kulturalne pobieranie.** Domyślnie 1 zapytanie na ligę co 2 min, z losowym rozrzutem ±20 s, normalny User-Agent
+   przeglądarki, `Accept-Language: pl-PL`. Przy HTTP 403/429 – wykładnicze wycofanie (2→4→8→…→30 min) i jedno
+   powiadomienie „monitor zablokowany”, a nie spam. Nie obchodzimy captchy ani blokad.
+5. **Sekrety tylko w zmiennych środowiskowych / GitHub Secrets** (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NTFY_TOPIC`).
+   `.env` w `.gitignore`.
+
+## Źródło danych – jak czytać kursy (sprawdzone 2026-12-05)
+
+- Strona ligi, np. `https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4`, to Angular SSR.
+  Pełne dane wszystkich meczów są w HTML w `<script id="ng-state" type="application/json">…</script>`
+  (~540 KB). **Nie trzeba przeglądarki ani renderowania** – wystarczy zwykły `fetch` + `JSON.parse`.
+- Mecze: `ng-state["grpc:<hash>"].response.payload.matches[]`. Klucz `<hash>` się zmienia → **szukaj rekurencyjnie**
+  obiektów, które mają `matchId`, `matchDateUtc` i `market.mainSelections[]` (tak robi `extractMatches()` w `extension/background.js`).
+  Deduplikuj po `matchId` (obiekt `matchInfo` jest kopią bez `market` – ignoruj).
+- Pola meczu: `matchId`, `name` („Lorient - Lille”), `matchDateUtc` (ISO UTC), `isLive`, `contestants[].name`,
+  `competition.name` („Ligue 1”), `competitionInfo.roundName` („Kolejka 14”).
+- Kursy 1X2: `market.mainSelections[0..2]` → `{ name, odds (number, np. 3.18), status }`. `status === 1` = kurs aktywny;
+  inny status = zawieszony → pomiń ten kurs w tym przebiegu (nie traktuj jako zmiany).
+- Link do meczu: `<adres ligi>/x-m<matchId>` – Betclic przekierowuje na właściwy adres.
+- Gdyby `ng-state` zniknął (zmiana strony): fallback = Playwright + selektory DOM z wcześniejszej wersji:
+  `a.cardEvent` (karta meczu, `href` = link), `.is-live`/`.groupEvents.is-live`/`scoreboards-timer` (live),
+  `.scoreboard_contestantLabel`, `.scoreboard_hour`, `button.is-odd bcdk-bet-button-odds-animated` (kursy, format „3,18”).
+- Fixture do testów: `tests/fixtures/ligue1-2026-12-05.html` (przycięta prawdziwa struktura: 1 mecz live + 2 nadchodzące).
+
+## Logika alarmów (specyfikacja – musi zostać zachowana)
+
+- **Kurs bazowy** każdego z 3 kursów meczu = pierwsza wartość zobaczona przez monitor (zapisz też czas `baseT`).
+  Użytkownik może zresetować bazę (jeden mecz albo wszystkie) → baza = obecny kurs, liczniki progów zerowane.
+- `pct = (kurs - baza) / baza * 100`.
+- Progi: 30, 50, 80 (każdy włączalny osobno). Dla każdego kursu pamiętamy najwyższy już zgłoszony próg **osobno dla wzrostu
+  i spadku** (`fired = {up, down}`). Alarm, gdy `|pct| >= próg` i próg > już zgłoszonego w tym kierunku.
+  Czyli każdy próg alarmuje **raz w każdą stronę** – bez powtórek przy wahaniach.
+- Alarm wysyłamy tylko dla meczów oznaczonych jako śledzone (domyślnie nowe mecze są śledzone – ustawienie `autoSel`).
+- Każdą zmianę kursu (`prev !== now`) zapisujemy do historii: czas, mecz, typ (1/X/2), z, na, baza.
+- Treść powiadomienia (wzór):
+  `▲ WZROST kursu o 50%+ — Lorient – Lille` / `[2] Lille: 2,15 → 3,33 (+54,9%)` / `Ligue 1 · ndz. 13.12 15:00` + link do meczu.
+- Kursy formatujemy po polsku: przecinek, 2 miejsca (`3,18`). Czasy w strefie `Europe/Warsaw`.
+
+## Architektura docelowa (do potwierdzenia z użytkownikiem na starcie)
+
+„Działa przy wyłączonym laptopie” ⇒ kod musi chodzić na maszynie, która jest stale włączona. Laptop użytkownika służy
+tylko do programowania. Zaproponuj i **zapytaj użytkownika**, którą opcję wybiera:
+
+| Opcja | Koszt | Uwagi |
+|---|---|---|
+| **A. Mały VPS w Polsce** (np. Mikrus, OVH, Hetzner) – **rekomendowana** | ok. 35–80 zł/rok (Mikrus) / ~20 zł/mies. | Polskie IP (Betclic.pl może blokować zagraniczne), pełna kontrola, cron co 2 min, SQLite na dysku. |
+| B. GitHub Actions (cron) | 0 zł | Brak serwera, ale: harmonogram min. co 5 min i często opóźniony o 5–20 min, IP z USA/Azure (ryzyko blokady przez Betclic), stan trzeba commitować do repo/branchu `data`. Dobre na start/próbę. |
+| C. Raspberry Pi / stary komputer w domu | sprzęt | Musi być stale włączony i w sieci. |
+
+**Krok 0 (zanim cokolwiek zbudujesz):** sprawdź, czy z wybranej maszyny `curl -A "<UA przeglądarki>" https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4`
+zwraca 200 i HTML zawiera `id="ng-state"`. Jeśli nie – zgłoś użytkownikowi, zanim pójdziesz dalej.
+
+### Powiadomienia na telefon
+- **Telegram bot (rekomendowany, darmowy):** użytkownik tworzy bota przez @BotFather → token; `chat_id` z `getUpdates`.
+  Wysyłka: `POST https://api.telegram.org/bot<TOKEN>/sendMessage` z `parse_mode: HTML` i linkiem do meczu.
+  Bonus: komendy bota `/lista`, `/sledz <id>`, `/reset <id>`, `/progi 30 50 80`, `/status`.
+- Alternatywa: **ntfy.sh** (aplikacja ntfy na telefon, `POST https://ntfy.sh/<tajny-temat>`), zero rejestracji.
+- Zrób warstwę `notifier` z interfejsem, żeby dało się podpiąć oba.
+- Heartbeat: raz dziennie (np. 9:00) krótkie „monitor działa: X meczów, Y zmian w 24 h”; przy 3 kolejnych błędach pobierania – alarm techniczny.
+
+### Stos technologiczny (domyślny)
+- **Node.js 22 + TypeScript**, bez frameworków. `undici`/wbudowany `fetch`.
+- **SQLite** (`better-sqlite3`) – tabele: `matches`, `odds_current`, `odds_history`, `alerts`, `settings`.
+  Na GitHub Actions zamiast SQLite: plik JSON na branchu `data`.
+- Testy: `vitest`, na fixture z `tests/fixtures/`. Linter: `eslint` + `prettier`.
+- Uruchamianie: `systemd` timer albo `pm2` (VPS), workflow `schedule` (Actions).
+- Konfiguracja: `config.json` (lista adresów lig, progi, interwał, autoSel) + zmienne środowiskowe na sekrety.
+
+### Proponowana struktura
+```
+src/
+  fetchPage.ts      # pobranie HTML z retry/backoff
+  parse.ts          # extractMatches(html) – port z extension/background.js
+  engine.ts         # processList(): baza, historia, progi (czyste funkcje, łatwe w testach)
+  store.ts          # SQLite / JSON
+  notify/telegram.ts, notify/ntfy.ts
+  bot.ts            # (opcjonalnie) komendy Telegram
+  main.ts           # jeden przebieg: dla każdej ligi fetch→parse→engine→store→notify
+tests/
+  parse.test.ts, engine.test.ts   # m.in.: live pomijany, próg raz w każdą stronę, zawieszony kurs ≠ zmiana
+deploy/
+  systemd/*.service|*.timer, github-actions.yml, README-deploy.md
+extension/          # istniejące rozszerzenie Chrome (zostaw działające)
+```
+
+### Kamienie milowe
+1. Port `parse` + `engine` do TS z testami (te same przypadki, które przeszły w Chrome: 16 meczów → 4 live odrzucone,
+   12 nadchodzących; symulacja −32% i +55% → alarmy 30% i 50%, bez powtórki przy kolejnym przebiegu).
+2. Store (SQLite) + `main.ts` uruchamiany ręcznie lokalnie → wypisuje tabelę i alarmy w konsoli.
+3. Notifier Telegram/ntfy + test wysyłki.
+4. Deploy na wybraną maszynę + heartbeat + alarm techniczny.
+5. Prosty podgląd: komenda bota `/lista` albo statyczna strona (tabela + wykres schodkowy kursów 1/X/2 jak w `extension/popup.js`).
+6. Eksport historii do CSV (separator `;`, przecinek dziesiętny, BOM UTF-8 – pod polskiego Excela).
+
+## Część 2 (później – zapytaj użytkownika, gdy część 1 będzie działać)
+Użytkownik chce „automatyczne obstawianie na podstawie tych danych”. Uzgodnione ograniczenie: **bez automatycznego stawiania zakładów**
+(zasada 2; regulamin Betclic też zabrania botów). Zakres, który robimy:
+- reguły sygnałów (np. „kurs gospodarza −30% w 48 h i remis rośnie”) → powiadomienie „sygnał do rozważenia” z linkiem,
+- dziennik zakładów wpisywanych ręcznie (stawka, kurs, wynik) → ROI, skuteczność per reguła,
+- analiza historii: które ruchy kursów zapowiadały wynik (potrzebne wyniki meczów – dopisz pobieranie wyniku po meczu).
+
+## Styl pracy
+- Małe commity, opisowe po polsku. Przed commitem: `npm test` i `npm run lint`.
+- Nie usuwaj `extension/` – to działająca wersja zapasowa.
+- Gdy struktura strony Betclic się zmieni, najpierw zaktualizuj fixture i test, potem parser.

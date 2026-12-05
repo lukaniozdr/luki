@@ -1,0 +1,29 @@
+MONITOR KURSÓW BETCLIC – instalacja (2 minuty)
+
+1. Rozpakuj plik betclic-monitor.zip do stałego folderu, np. Dokumenty\betclic-monitor
+   (nie usuwaj go potem – Chrome ładuje rozszerzenie z tego folderu).
+2. W Chrome wpisz w pasku adresu:  chrome://extensions
+3. W prawym górnym rogu włącz "Tryb dewelopera".
+4. Kliknij "Załaduj rozpakowane" i wskaż rozpakowany folder betclic-monitor.
+5. Kliknij ikonę puzzla na pasku Chrome i przypnij "Monitor kursów".
+6. Otwórz rozszerzenie -> Ustawienia -> "Testowe powiadomienie".
+   Jeśli nic nie wyskoczyło: Windows -> Ustawienia -> System -> Powiadomienia -> włącz dla Google Chrome
+   (i wyłącz tryb "Nie przeszkadzać"/"Asystent skupienia").
+
+JAK DZIAŁA
+- Co 2 minuty (do zmiany w Ustawieniach) pobiera w tle stronę ligi z betclic.pl – nie trzeba mieć otwartej karty.
+- Bierze tylko mecze, które się jeszcze nie zaczęły. Mecze na żywo są pomijane, a mecz znika z listy w chwili rozpoczęcia.
+- Kurs bazowy = kurs z chwili, gdy rozszerzenie pierwszy raz zobaczyło mecz.
+- Powiadomienie, gdy kurs 1 / X / 2 zmieni się o ±30%, ±50% lub ±80% od bazy (każdy próg raz w każdą stronę).
+- Kliknięcie powiadomienia otwiera mecz na Betclic. Liczba nowych alarmów jest na ikonie rozszerzenia.
+- Kliknięcie 📈 nazwy meczu pokazuje wykres kursów 1/X/2 w czasie (przełącznik: kurs albo % od bazy z liniami progów) i historię zmian.
+- Ustawienia: progi, częstotliwość, kolejne ligi (wklej adres strony ligi), eksport historii do CSV (Excel).
+
+WARUNKI DZIAŁANIA
+- Chrome musi być uruchomiony (wystarczy dowolne okno, może być zminimalizowane), a komputer nie może spać.
+  Gdy komputer śpi, sprawdzanie stoi; po wybudzeniu rusza samo i porównuje z bazą, więc duże zmiany i tak wyłapie.
+- Wszystkie dane zostają lokalnie w Twoim Chrome.
+
+AKTUALIZACJA DO NOWEJ WERSJI
+- Podmień pliki w folderze rozszerzenia na nowe, wejdź w chrome://extensions i kliknij ⟳ (Odśwież) przy "Monitor kursów".
+  Zebrane dane (kursy bazowe, historia, alarmy) zostają.

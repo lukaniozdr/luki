@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Monitor kursów</title>
+<style>
+  :root { --bg:#141414; --bg2:#1d1d1d; --line:#2b2b2b; --fg:#eee; --mut:#8a8a8a; --red:#e30613; --yel:#ffcf00; --up:#38c172; --down:#ff5a5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; width:800px; min-height:420px; max-height:590px; background:var(--bg); color:var(--fg); font:12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:8px; padding:9px 12px; border-bottom:2px solid var(--red); }
+  header b { color:var(--yel); font-size:13px; flex:1; }
+  button { cursor:pointer; background:#2a2a2a; color:var(--fg); border:1px solid #444; border-radius:5px; padding:4px 9px; font-size:11px; }
+  button:hover { background:#353535; }
+  nav { display:flex; gap:2px; padding:0 12px; background:var(--bg2); border-bottom:1px solid var(--line); }
+  nav a { padding:7px 12px; color:var(--mut); cursor:pointer; border-bottom:2px solid transparent; text-decoration:none; }
+  nav a.on { color:var(--fg); border-color:var(--yel); }
+  nav .badge { background:var(--red); color:#fff; border-radius:8px; padding:0 5px; font-size:10px; margin-left:4px; }
+  main { flex:1; overflow:auto; }
+  .tools { display:flex; gap:8px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); color:#bbb; flex-wrap:wrap; }
+  .tools input[type=search], .tools select { background:#222; color:var(--fg); border:1px solid #444; border-radius:5px; padding:3px 6px; font-size:11px; }
+  table { width:100%; border-collapse:collapse; }
+  th { position:sticky; top:0; background:var(--bg2); color:var(--mut); font-weight:500; text-align:left; padding:5px 6px; z-index:1; }
+  td { padding:4px 6px; border-top:1px solid var(--line); vertical-align:middle; }
+  tr.m:hover td { background:#1b1b1b; }
+  td.o { text-align:center; font-weight:650; font-size:13px; min-width:74px; }
+  td.o small { display:block; font-weight:400; font-size:10px; color:var(--mut); }
+  .up { color:var(--up) !important; } .down { color:var(--down) !important; }
+  .hot-up { background:rgba(56,193,114,.13); } .hot-down { background:rgba(255,90,90,.13); }
+  .name { cursor:pointer; } .name:hover { text-decoration:underline; }
+  .mut { color:var(--mut); } .lg { font-size:10px; color:var(--mut); }
+  a.ext { color:var(--mut); text-decoration:none; margin-left:4px; } a.ext:hover { color:var(--yel); }
+  tr.hist td { background:#101010; padding:8px 10px; color:#bbb; font-size:11px; }
+  .alert { padding:7px 12px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; }
+  .alert .tag { font-weight:700; padding:2px 6px; border-radius:4px; white-space:nowrap; }
+  .alert .tag.up { background:rgba(56,193,114,.18); } .alert .tag.down { background:rgba(255,90,90,.18); }
+  .alert.new { border-left:3px solid var(--yel); }
+  .empty { padding:30px; text-align:center; color:var(--mut); }
+  .set { padding:12px; display:grid; gap:14px; }
+  .set h4 { margin:0 0 6px; color:var(--yel); font-size:12px; }
+  .set textarea { width:100%; height:80px; background:#222; color:var(--fg); border:1px solid #444; border-radius:5px; font:11px monospace; padding:6px; }
+  .set input[type=number] { width:60px; background:#222; color:var(--fg); border:1px solid #444; border-radius:5px; padding:3px; }
+  .row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  /* wykres */
+  .viz { --s1:#338ced; --s2:#e76624; --s3:#00a888; --grid:#2a2a2a; --axis:#8a8a8a; --txt:#efefef; position:relative; }
+  .viz-head { display:flex; gap:12px; align-items:center; margin-bottom:4px; color:#bbb; flex-wrap:wrap; }
+  .viz-head .lg-item { display:inline-flex; align-items:center; gap:5px; color:var(--txt); }
+  .viz-head .sw { width:14px; height:3px; border-radius:2px; display:inline-block; }
+  .viz-head .seg { margin-left:auto; display:inline-flex; border:1px solid #444; border-radius:5px; overflow:hidden; }
+  .viz-head .seg button { border:0; border-radius:0; background:#222; }
+  .viz-head .seg button.on { background:#3a3a3a; color:var(--yel); }
+  .viz svg { display:block; width:100%; height:auto; }
+  .viz .tip { position:absolute; pointer-events:none; background:#0b0b0b; border:1px solid #444; border-radius:6px; padding:6px 8px; font-size:11px; color:var(--txt); white-space:nowrap; box-shadow:0 4px 14px #000a; display:none; z-index:3; }
+  .viz .tip .r { display:flex; gap:6px; align-items:center; } .viz .tip .sw { width:10px; height:3px; border-radius:2px; }
+  .hist-list { margin-top:6px; max-height:110px; overflow:auto; }
+  footer { padding:5px 12px; border-top:1px solid var(--line); color:var(--mut); font-size:11px; display:flex; gap:10px; }
+  footer .err { color:var(--down); }
+</style>
+</head>
+<body>
+<header>
+  <b>📊 Monitor kursów – nadchodzące mecze</b>
+  <button id="refresh" title="Pobierz kursy teraz">⟳ Odśwież teraz</button>
+</header>
+<nav>
+  <a data-tab="matches" class="on">Mecze</a>
+  <a data-tab="alerts">Alarmy <span id="unread" class="badge" hidden></span></a>
+  <a data-tab="settings">Ustawienia</a>
+</nav>
+<main>
+  <section id="tab-matches">
+    <div class="tools">
+      <input type="search" id="q" placeholder="Szukaj drużyny…">
+      <select id="league"><option value="">Wszystkie ligi</option></select>
+      <label><input type="checkbox" id="onlySel"> tylko śledzone</label>
+      <span style="flex:1"></span>
+      <button id="selAll">Zaznacz widoczne</button>
+      <button id="selNone">Odznacz widoczne</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th title="Alarmy dla tego meczu">🔔</th><th>Termin</th><th>Mecz</th>
+        <th style="text-align:center">1</th><th style="text-align:center">X</th><th style="text-align:center">2</th>
+        <th>Ostatnia zmiana</th><th title="Ustaw obecne kursy jako bazę">Baza</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="noMatches" class="empty" hidden>Brak nadchodzących meczów. Kliknij „Odśwież teraz” albo dodaj ligi w Ustawieniach.</div>
+  </section>
+
+  <section id="tab-alerts" hidden>
+    <div class="tools"><span>Alarmy progowe (zmiana od kursu bazowego) – najnowsze na górze</span><span style="flex:1"></span><button id="clearAlerts">Wyczyść</button></div>
+    <div id="alerts"></div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div class="set">
+      <div>
+        <h4>Progi alarmów (zmiana kursu względem bazowego)</h4>
+        <div class="row">
+          <label><input type="checkbox" data-th="30"> ±30%</label>
+          <label><input type="checkbox" data-th="50"> ±50%</label>
+          <label><input type="checkbox" data-th="80"> ±80%</label>
+          <span class="mut">Każdy próg alarmuje raz w każdą stronę dla danego kursu.</span>
+        </div>
+      </div>
+      <div>
+        <h4>Ligi / strony do śledzenia (jeden adres w linii)</h4>
+        <textarea id="urls" spellcheck="false"></textarea>
+        <div class="mut">Wklej adres strony ligi z betclic.pl, np. https://www.betclic.pl/pilka-nozna-sfootball/premier-league-c3</div>
+      </div>
+      <div class="row">
+        <label>Sprawdzaj co <input type="number" id="interval" min="1" max="60"> min</label>
+        <label><input type="checkbox" id="autoSel"> nowe mecze od razu śledzone (🔔)</label>
+      </div>
+      <div class="row">
+        <button id="save">💾 Zapisz ustawienia</button>
+        <button id="resetAll">↺ Nowa baza dla wszystkich meczów</button>
+        <button id="test">🔔 Testowe powiadomienie</button>
+        <button id="csv">⬇ Eksport historii zmian (CSV)</button>
+        <button id="wipe" style="border-color:#733">🗑 Wyczyść wszystkie dane</button>
+      </div>
+      <div id="runInfo" class="mut"></div>
+    </div>
+  </section>
+</main>
+<footer><span id="status"></span></footer>
+<script src="popup.js"></script>
+</body>
+</html>
