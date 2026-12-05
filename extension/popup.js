@@ -14,7 +14,7 @@ const pctOf = (v, b) => (v == null || b == null) ? null : (v - b) / b * 100;
 let S = {}; const open = new Set();
 
 async function loadAll() {
-  S = await chrome.storage.local.get(['settings', 'sel', 'matches', 'history', 'alerts', 'unread', 'lastRun']);
+  S = await chrome.storage.local.get(['settings', 'sel', 'matches', 'history', 'alerts', 'unread', 'lastRun', 'ghLast']);
   S.settings = S.settings || { urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'], th: { 30: true, 50: true, 80: true }, intervalMin: 5, autoSel: true, minOdds: 1.4, ntfyOn: true, ntfyTopic: 'betclic-luki-fb9fedb55365' };
   S.sel = S.sel || {}; S.matches = S.matches || {}; S.history = S.history || []; S.alerts = S.alerts || []; S.lastRun = S.lastRun || {};
   render();
@@ -183,7 +183,9 @@ function renderStatus() {
   const errs = runs.filter(([, r]) => !r.ok);
   const nSel = Object.keys(S.matches).filter(id => S.sel[id]).length;
   $('#status').innerHTML = `Ostatnie pobranie: ${last ? tm(last) : '—'} · meczów: ${Object.keys(S.matches).length} · śledzonych: ${nSel} · co ${S.settings.intervalMin} min · min. kurs ${fmt(S.settings.minOdds ?? 1.4)} · progi: ${[30, 50, 80].filter(t => S.settings.th[t]).map(t => '±' + t + '%').join(', ') || 'brak'}` +
-    (errs.length ? ` · <span class="err">błąd: ${esc(errs[0][1].err)}</span>` : '');
+    (errs.length ? ` · <span class="err">błąd: ${esc(errs[0][1].err)}</span>` : '') +
+    (S.settings.ghOn && S.ghLast ? (S.ghLast.ok ? ` · GitHub ✅ ${tm(S.ghLast.t)}` : ` · <span class="err">GitHub: ${esc(S.ghLast.err)}</span>`) : '');
+  $('#ghStatus').innerHTML = S.ghLast ? (S.ghLast.ok ? `✅ Ostatni zapis na GitHub: ${tm(S.ghLast.t)}` : `<span style="color:var(--down)">❌ ${esc(S.ghLast.err)}</span>`) : '';
   $('#runInfo').innerHTML = runs.map(([u, r]) => `${r.ok ? '✅' : '❌'} ${esc(u)} — ${tm(r.t)} ${r.ok ? `(${r.n} nadchodzących)` : esc(r.err)}`).join('<br>');
 }
 
@@ -195,6 +197,12 @@ function fillSettings() {
   $('#minOdds').value = S.settings.minOdds ?? 1.4;
   $('#ntfyOn').checked = S.settings.ntfyOn !== false;
   $('#ntfyTopic').value = S.settings.ntfyTopic || '';
+  $('#ghOn').checked = !!S.settings.ghOn;
+  $('#ghRepo').value = S.settings.ghRepo || 'lukaniozdr/luki';
+  $('#ghBranch').value = S.settings.ghBranch || 'data';
+  $('#ghToken').value = S.settings.ghToken || '';
+  const link = `https://github.com/${$('#ghRepo').value}/blob/${$('#ghBranch').value}/WYNIKI.md`;
+  $('#ghLink').href = link; $('#ghLink').textContent = link;
 }
 
 // ---------- zdarzenia ----------
@@ -217,12 +225,19 @@ $('#selNone').onclick = () => send({ cmd: 'selMany', ids: visibleMatches().map(m
 $('#clearAlerts').onclick = () => send({ cmd: 'clearAlerts' });
 $('#save').onclick = async e => {
   const th = {}; document.querySelectorAll('[data-th]').forEach(c => th[c.dataset.th] = c.checked);
-  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked, minOdds: $('#minOdds').value, ntfyOn: $('#ntfyOn').checked, ntfyTopic: $('#ntfyTopic').value } });
+  await send({ cmd: 'settings', refresh: true, settings: { th, urls: $('#urls').value.split('\n'), intervalMin: $('#interval').value, autoSel: $('#autoSel').checked, minOdds: $('#minOdds').value, ntfyOn: $('#ntfyOn').checked, ntfyTopic: $('#ntfyTopic').value, ...ghSettings() } });
   e.target.textContent = '✔ Zapisano'; setTimeout(() => e.target.textContent = '💾 Zapisz ustawienia', 1500); fillSettings();
 };
 $('#resetAll').onclick = () => { if (confirm('Ustawić obecne kursy wszystkich meczów jako nową bazę? Procenty zaczną się liczyć od zera.')) send({ cmd: 'resetBase' }); };
 $('#wipe').onclick = () => { if (confirm('Usunąć wszystkie mecze, historię i alarmy?')) send({ cmd: 'clearAll' }); };
 $('#test').onclick = () => send({ cmd: 'testNotif' });
+function ghSettings() { return { ghOn: $('#ghOn').checked, ghRepo: $('#ghRepo').value.trim(), ghBranch: $('#ghBranch').value.trim() || 'data', ghToken: $('#ghToken').value.trim() }; }
+$('#ghTest').onclick = async e => {
+  e.target.textContent = 'Wysyłam…';
+  await send({ cmd: 'settings', refresh: false, settings: ghSettings() });
+  await send({ cmd: 'ghTest' });
+  e.target.textContent = 'Zapisz i wyślij teraz';
+};
 $('#csv').onclick = () => {
   const head = 'czas;mecz;liga;termin_meczu;typ;kurs_przed;kurs_po;kurs_bazowy;zmiana_od_bazy_%\n';
   const rows = S.history.map(h => [new Date(h.t).toLocaleString('pl-PL'), h.name, h.league, new Date(h.dateMs).toLocaleString('pl-PL'), h.lbl, fmt(h.from), fmt(h.to), fmt(h.base), pctOf(h.to, h.base).toFixed(1).replace('.', ',')].map(x => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');

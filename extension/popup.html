@@ -125,6 +125,22 @@
         </div>
         <div class="mut">W aplikacji ntfy na telefonie: „+” → wpisz ten sam temat → Subscribe. „Testowe powiadomienie” wyśle też push.</div>
       </div>
+      <div>
+        <h4>🌐 Wyniki na telefonie – zapis na GitHub co przebieg</h4>
+        <div class="row">
+          <label><input type="checkbox" id="ghOn"> aktualizuj WYNIKI.md na GitHubie</label>
+          <label>repo: <input type="text" id="ghRepo" spellcheck="false" style="width:140px;background:#222;color:#eee;border:1px solid #444;border-radius:5px;padding:3px 6px"></label>
+          <label>gałąź: <input type="text" id="ghBranch" spellcheck="false" style="width:60px;background:#222;color:#eee;border:1px solid #444;border-radius:5px;padding:3px 6px"></label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label>token: <input type="password" id="ghToken" spellcheck="false" placeholder="github_pat_…" style="width:300px;background:#222;color:#eee;border:1px solid #444;border-radius:5px;padding:3px 6px"></label>
+          <button id="ghTest">Zapisz i wyślij teraz</button>
+        </div>
+        <div class="mut">Token „fine-grained”: GitHub → Settings → Developer settings → Fine-grained tokens → dostęp tylko do repo luki,
+          uprawnienie <b>Contents: Read and write</b>. Zostaje tylko w tej przeglądarce. Link do wyników:
+          <a id="ghLink" target="_blank" style="color:var(--yel)"></a></div>
+        <div id="ghStatus" class="mut"></div>
+      </div>
       <div class="row">
         <button id="save">💾 Zapisz ustawienia</button>
         <button id="resetAll">↺ Nowa baza dla wszystkich meczów</button>

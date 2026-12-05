@@ -16,6 +16,7 @@ JAK DZIAŁA
 - Kurs bazowy = kurs z chwili, gdy rozszerzenie pierwszy raz zobaczyło mecz.
 - Powiadomienie, gdy kurs 1 / X / 2 zmieni się o ±30%, ±50% lub ±80% od bazy (każdy próg raz w każdą stronę).
 - Kliknięcie powiadomienia otwiera mecz na Betclic. Liczba nowych alarmów jest na ikonie rozszerzenia.
+- Co 5 min zapis WYNIKI.md na GitHub (link na telefon) – ustaw token w Ustawieniach, opis w docs/TELEFON.md w repo.
 - Kliknięcie 📈 nazwy meczu pokazuje wykres kursów 1/X/2 w czasie (przełącznik: kurs albo % od bazy z liniami progów) i historię zmian.
 - Ustawienia: progi, częstotliwość, kolejne ligi (wklej adres strony ligi), eksport historii do CSV (Excel).
 

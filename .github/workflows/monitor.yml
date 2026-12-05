@@ -3,13 +3,10 @@ name: Monitor kursów Betclic
 # Działa w chmurze GitHuba – laptop może być wyłączony.
 # Co ok. 30 min: pobiera kursy nadchodzących meczów, wysyła push (ntfy) przy zmianie ±30/50/80%,
 # zapisuje stan, historię i raport WYNIKI.md na gałęzi "data".
+# WYŁĄCZONY HARMONOGRAM: Betclic odpowiada 403 serwerom GitHuba. Dane co 5 min zapisuje teraz wtyczka Chrome (extension/ v1.3).
+# Ręczne uruchomienie (np. żeby sprawdzić, czy blokada zniknęła): Actions → „Monitor kursów Betclic” → Run workflow.
 on:
-  schedule:
-    - cron: '7,37 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['src/**', 'config.json', '.github/workflows/monitor.yml']
 
 permissions:
   contents: write

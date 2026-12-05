@@ -5,7 +5,15 @@
 **https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md**
 
 Tabela wszystkich nadchodzących meczów z kursami 1 / X / 2, zmianą od kursu bazowego (▲/▼ %),
-ostatnimi alarmami, mini-wykresami ruchu kursu i listą zmian. Aktualizuje się sama co ok. 30 min.
+ostatnimi alarmami, mini-wykresami ruchu kursu i listą zmian. **Aktualizuje się co 5 min** – zapisuje ją wtyczka Chrome
+(v1.3), więc odświeża się, gdy laptop i Chrome są włączone. Godzina „Aktualizacja” na górze pokazuje, jak świeże są dane.
+
+### Jednorazowe ustawienie zapisu z wtyczki (3 min)
+1. GitHub (w przeglądarce) → zdjęcie profilu → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Nazwa: `monitor-kursow`, ważność: np. 1 rok, **Repository access: Only select repositories → luki**,
+   **Permissions → Repository permissions → Contents: Read and write** → **Generate token** → skopiuj (`github_pat_…`).
+3. Wtyczka „Monitor kursów” → **Ustawienia** → sekcja „🌐 Wyniki na telefonie”: zaznacz **aktualizuj WYNIKI.md na GitHubie**,
+   wklej token → **Zapisz i wyślij teraz**. Ma się pojawić „✅ Ostatni zapis na GitHub”.
 Dodaj stronę do ekranu głównego (przeglądarka → Udostępnij → „Dodaj do ekranu początkowego”).
 Jeśli repozytorium jest prywatne – zaloguj się na GitHub w przeglądarce telefonu albo użyj aplikacji GitHub.
 

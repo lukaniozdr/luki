@@ -4,7 +4,7 @@
 gdy kurs zmieni się o **±30% / ±50% / ±80%** względem kursu bazowego. Działa w **GitHub Actions** – laptop może być wyłączony.
 
 ## 📱 Na telefonie
-- **Wyniki (tabela, alarmy, wykresy):** https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md
+- **Wyniki (tabela, alarmy, wykresy), odświeżane co 5 min przez wtyczkę Chrome v1.3:** https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md
 - **Powiadomienia:** aplikacja **ntfy** → subskrybuj temat `betclic-luki-fb9fedb55365` – szczegóły: [docs/TELEFON.md](docs/TELEFON.md)
 
 ## Jak to działa

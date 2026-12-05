@@ -43,6 +43,11 @@ Zawiera ustalenia, decyzje i wiedzę techniczną potrzebną do dalszej pracy w C
 14. **„Kursy niech będą nie mniejsze niż 1,40”** → ustawienie `minOdds = 1.4` (wtyczka + serwer): kursy < 1,40 nie alarmują
     i są wyszarzone w tabelach (nadal widoczne i zapisywane w historii). Test w `tests/monitor.test.js`.
 
+15. **„Chodzi o to, żeby dane odświeżały się co 5 min”** (na telefonie) → wtyczka **v1.3**: po każdym pobraniu (co 5 min)
+    zapisuje `WYNIKI.md` na gałąź `data` przez GitHub API (token fine-grained w Ustawieniach wtyczki). Harmonogram GitHub Actions
+    wyłączony (403 od Betclic; zostało ręczne uruchamianie). Link na telefon bez zmian:
+    https://github.com/lukaniozdr/luki/blob/data/WYNIKI.md – świeży, gdy laptop i Chrome są włączone.
+
 ## Kluczowe odkrycia techniczne
 
 - Strona ligi Betclic zawiera **pełne dane meczów w JSON `ng-state`** (Angular SSR) – nie trzeba renderować strony.

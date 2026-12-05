@@ -26,7 +26,10 @@ Użytkownik chce, żeby kursy pobierała **wtyczka w jego Chrome** (domowe IP �
   Użytkownik musi tylko przeładować wtyczkę (chrome://extensions → ⟳) i zasubskrybować temat w aplikacji ntfy.
 - **Do zrobienia przez Ciebie (Claude Code):**
   1. Pomóż użytkownikowi zaktualizować wtyczkę (podmiana plików w folderze, ⟳) i sprawdź „Testowe powiadomienie” → push na telefon.
-  2. Synchronizacja z GitHubem z wtyczki: co przebieg (lub co 15 min) zapis `WYNIKI.md`/`state.json` na gałąź `data`
+  2. ✅ **ZROBIONE w v1.3** (`extension/github-sync.js`): po każdym pobraniu (co 5 min) wtyczka zapisuje `WYNIKI.md` na gałąź `data`
+     przez Contents API; token w Ustawieniach wtyczki. Workflow Actions przełączony na `workflow_dispatch` (bez harmonogramu).
+     Do zrobienia: pomóc użytkownikowi utworzyć token (docs/TELEFON.md), ew. dodać zapis `historia.csv` raz na godzinę.
+     (Oryginalny opis zadania:) Synchronizacja z GitHubem z wtyczki: co przebieg (lub co 15 min) zapis `WYNIKI.md`/`state.json` na gałąź `data`
      przez GitHub REST API (`PUT /repos/lukaniozdr/luki/contents/{path}?ref=data`), token **fine-grained** (tylko repo `luki`,
      Contents: read/write) wpisywany przez użytkownika w Ustawieniach wtyczki i trzymany w `chrome.storage.local` – nigdy w repo.
      Raport generuj tą samą logiką co `src/report.js` (wydziel wspólny moduł albo skopiuj funkcję).

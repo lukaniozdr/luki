@@ -2,6 +2,8 @@
 // czyta dane meczów z JSON-a "ng-state", pomija mecze na żywo i rozpoczęte,
 // liczy zmianę każdego kursu względem kursu bazowego i powiadamia przy progach ±30/50/80%.
 
+importScripts('github-sync.js'); // renderReport() + syncGithub(): WYNIKI.md na GitHub co przebieg
+
 const LBL = ['1', 'X', '2'];
 const DEF_SETTINGS = {
   urls: ['https://www.betclic.pl/pilka-nozna-sfootball/ligue-1-c4'],
@@ -10,7 +12,11 @@ const DEF_SETTINGS = {
   autoSel: true,
   minOdds: 1.4,
   ntfyOn: true,
-  ntfyTopic: 'betclic-luki-fb9fedb55365'
+  ntfyTopic: 'betclic-luki-fb9fedb55365',
+  ghOn: false,
+  ghRepo: 'lukaniozdr/luki',
+  ghBranch: 'data',
+  ghToken: ''
 };
 const MAX_HISTORY = 50000;
 const MAX_ALERTS = 2000;
@@ -168,6 +174,9 @@ async function runAll(force) {
   });
   updateBadge(st.unread, Object.values(st.lastRun).some(x => !x.ok));
   for (const a of newAlerts) notify(a, st.settings);
+  // raport na telefon: WYNIKI.md na gałęzi data (co przebieg = co 5 min)
+  const gh = await syncGithub(st, now);
+  if (gh) await chrome.storage.local.set({ ghLast: gh });
 }
 
 const fmt = v => Number(v).toFixed(2).replace('.', ',');
@@ -262,6 +271,11 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
         await chrome.storage.local.set({ matches: {}, history: [], alerts: [], unread: 0, lastRun: {} });
         await runAll(true);
         break;
+      case 'ghTest': {
+        const gh = await syncGithub(st, Date.now());
+        await chrome.storage.local.set({ ghLast: gh || { t: Date.now(), ok: false, err: 'Włącz synchronizację i wpisz token' } });
+        break;
+      }
       case 'testNotif':
         notify({ t: Date.now(), link: 'https://www.betclic.pl/', name: 'TEST – Lorient – Lille', league: 'Ligue 1', dateMs: Date.now() + 864e5, lbl: '2', team: 'Lille', base: 1.5, v: 2.15, pct: 43.3, th: 30, up: true }, st.settings);
         break;
