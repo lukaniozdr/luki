@@ -1,6 +1,6 @@
 # 📊 Kursy Betclic – nadchodzące mecze
 
-**Aktualizacja:** 05.12, 21:38 · **meczów:** 12 · **alarmy:** ±30% / ±50% / ±80% od kursu bazowego · mecze na żywo pominięte
+**Aktualizacja:** 05.12, 21:42 · **meczów:** 12 · **alarmy:** ±30% / ±50% / ±80% od kursu bazowego · tylko kursy ≥ 1,40 · mecze na żywo pominięte
 
 > ⚠️ Problem z pobieraniem: ligue-1-c4 – HTTP 403
 
